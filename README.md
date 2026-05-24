@@ -168,3 +168,4 @@ The patterns implemented here are portable to:
 - **CrewAI** — tools become `@tool` decorated functions; orchestrator becomes a `Crew`
 - **Azure AI Foundry** — tools register as OpenAI function-calling schemas
 - **OpenAI Responses API** — tool definitions already use compatible JSON schema format
+# Multi-Tool-Agent-With-Escalation-Logic
