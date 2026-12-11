@@ -49,3 +49,12 @@ def tool_use_response():
         end_resp = make_response("end_turn", [make_text_block(final_text)])
         return [tool_resp, end_resp]
     return _factory
+
+
+@pytest.fixture(autouse=True)
+def _reset_mock_records():
+    """Returns and disputes created by one test must not leak into the next."""
+    from src.agent.tools import mock_data
+    mock_data.reset()
+    yield
+    mock_data.reset()

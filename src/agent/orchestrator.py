@@ -22,9 +22,12 @@ from .session import SessionContext
 from .telemetry import emit_step_telemetry
 from .tools import (
     billing_account,
+    billing_dispute,
     case_escalation,
     customer_account,
+    order_lookup,
     payment_execution,
+    return_request,
 )
 from .tools.definitions import TOOL_DEFINITIONS
 
@@ -33,6 +36,9 @@ TOOL_MODULES = {
     "BillingAccountLookup": billing_account,
     "PaymentExecutionTool": payment_execution,
     "CaseEscalationTool": case_escalation,
+    "OrderLookup": order_lookup,
+    "ReturnRequestTool": return_request,
+    "BillingDisputeTool": billing_dispute,
 }
 
 
@@ -80,7 +86,7 @@ async def _execute_single_tool(
 
         if not interception.allowed:
             tool_latency_ms = (time.monotonic() - tool_start) * 1000
-            escalation_triggered = True
+            escalation_triggered = interception.escalated
             error_category = "business_rule"
             emit_step_telemetry(
                 session_id=session.session_id,
@@ -89,7 +95,7 @@ async def _execute_single_tool(
                 tool_latency_ms=tool_latency_ms,
                 agent_latency_ms=agent_latency_ms,
                 error_category=error_category,
-                escalation_triggered=True,
+                escalation_triggered=escalation_triggered,
             )
             return {
                 "type": "tool_result",
@@ -104,10 +110,16 @@ async def _execute_single_tool(
         executor = tool_module.execute
 
         max_retries_for_tool = 3
-        result, retry_count = await async_retry(
-            lambda: executor(validated_input),
-            max_retries=max_retries_for_tool,
-        )
+        try:
+            result, retry_count = await async_retry(
+                lambda: executor(validated_input),
+                max_retries=max_retries_for_tool,
+            )
+        except AgentError:
+            if tool_name == "PaymentExecutionTool":
+                p = validated_input
+                session.release_payment(p.customerId, p.destination, p.currency, p.amount)
+            raise
         tool_latency_ms = (time.monotonic() - tool_start) * 1000
         session.total_tool_calls += 1
 
