@@ -125,3 +125,34 @@ async def test_blocked_payment_result_has_correct_structure():
     assert payload["error"]["errorCategory"] == "business_rule"
     assert payload["error"]["isRetryable"] is False
     assert "ticket_id" in payload["escalation"]
+
+
+# --- split payments (shared interceptor) --------------------------------------
+
+def _payment(amount, destination="VENDOR-A", currency="USD"):
+    return PaymentExecutionInput(customerId="CUST-001", amount=amount, currency=currency,
+                                 destination=destination)
+
+
+@pytest.mark.asyncio
+async def test_split_payments_to_same_destination_are_blocked():
+    session = SessionContext.create()
+    assert (await intercept_tool_call("PaymentExecutionTool", _payment(6_000), session)).allowed
+    second = await intercept_tool_call("PaymentExecutionTool", _payment(6_000), session)
+    assert not second.allowed and second.escalated
+    assert session.escalations[-1].context["priorSessionTotal"] == 6_000
+    assert session.escalations[-1].priority == "CRITICAL"
+
+
+@pytest.mark.asyncio
+async def test_payments_to_different_destinations_are_independent():
+    session = SessionContext.create()
+    assert (await intercept_tool_call("PaymentExecutionTool", _payment(6_000, "VENDOR-A"), session)).allowed
+    assert (await intercept_tool_call("PaymentExecutionTool", _payment(6_000, "VENDOR-B"), session)).allowed
+
+
+@pytest.mark.asyncio
+async def test_destination_matching_ignores_case_and_whitespace():
+    session = SessionContext.create()
+    assert (await intercept_tool_call("PaymentExecutionTool", _payment(9_000, "vendor-a", "usd"), session)).allowed
+    assert not (await intercept_tool_call("PaymentExecutionTool", _payment(2_000, " VENDOR-A "), session)).allowed

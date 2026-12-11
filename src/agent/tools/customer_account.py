@@ -1,25 +1,5 @@
 from ..models.tool_inputs import CustomerAccountLookupInput
-
-MOCK_ACCOUNTS = {
-    "CUST-001": {
-        "customerId": "CUST-001",
-        "status": "active",
-        "plan": "Professional",
-        "tier": "standard",
-        "renewalDate": "2026-08-15",
-        "accountOwner": "Jane Smith",
-        "createdAt": "2023-03-10",
-    },
-    "CUST-002": {
-        "customerId": "CUST-002",
-        "status": "suspended",
-        "plan": "Starter",
-        "tier": "basic",
-        "renewalDate": "2026-06-01",
-        "accountOwner": "Bob Johnson",
-        "createdAt": "2024-01-22",
-    },
-}
+from .mock_data import MOCK_ACCOUNTS
 
 
 async def execute(input_data: CustomerAccountLookupInput) -> dict:

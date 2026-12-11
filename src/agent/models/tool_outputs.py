@@ -63,9 +63,35 @@ class BlockedOperationResult:
 
 
 @dataclass
+class PolicyDenialResult:
+    """A request refused by policy without escalation. The customer can still
+    ask for a human exception review, which the agent escalates on request."""
+    reason: str
+    policy: str
+    blocked: bool = True
+
+    def to_dict(self) -> dict:
+        return {
+            "success": False,
+            "blocked": self.blocked,
+            "error": {
+                "errorCategory": "business_rule",
+                "isRetryable": False,
+                "description": self.reason,
+            },
+            "policy": self.policy,
+            "exceptionReviewAvailable": True,
+        }
+
+
+@dataclass
 class InterceptionResult:
     allowed: bool
-    blocked_result: Optional[BlockedOperationResult] = None
+    blocked_result: Optional["BlockedOperationResult | PolicyDenialResult"] = None
+
+    @property
+    def escalated(self) -> bool:
+        return isinstance(self.blocked_result, BlockedOperationResult)
 
 
 @dataclass
